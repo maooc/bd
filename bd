@@ -5,11 +5,15 @@ help_msg () {
 
   printf "\e[1mOPTIONS\e[0m\n"
   printf "  %-28s %s\n" "-s" "PATTERN can match part of directory name"
-  printf "  %-28s %s\n" "-si" "PATTERN is Case Insensitve and can be partial"
+  printf "  %-28s %s\n" "-si" "PATTERN is Case Insensitive and can be partial"
+  printf "  %-28s %s\n" "-l" "List all matching parent directories"
+  printf "  %-28s %s\n" "-n NUM" "Jump to the Nth matching directory (1-based)"
   printf "  %-28s %s\n" "-?, --help" "Display this message"
 
   printf "\n\e[1mALTERNATE USAGE EXAMPLES\e[0m\n"
   printf "  %-28s %s\n" "\`bd -si som\`/script.sh" "Execute \"script.sh\" in matching path"
+  printf "  %-28s %s\n" "bd -l src" "List all parent directories matching 'src'"
+  printf "  %-28s %s\n" "bd -s src -n 2" "Jump to the 2nd matching directory"
 
   return 0
 }
@@ -18,7 +22,7 @@ usage_error () {
   cat << EOF
 ------------------------------------------------------------------
 Name: bd
-Version: 1.03
+Version: 1.04
 
 ------------------------------------------------------------------
 Description: Go back to a specified directory up in the hierarchy.
@@ -32,24 +36,160 @@ EOF
   return 1
 }
 
+# Get all matching directories as a list
+get_all_matches() {
+  oldpwd=$1
+  mode=$2
+  pattern=$3
+
+  local matches=""
+  local IFS_OLD="$IFS"
+  IFS='/'
+
+  # Build path components array
+  local components=()
+  for comp in $oldpwd; do
+    if [ -n "$comp" ]; then
+      components+=("$comp")
+    fi
+  done
+
+  IFS="$IFS_OLD"
+
+  # Build up paths and check for matches
+  local current_path=""
+  for comp in "${components[@]}"; do
+    current_path="${current_path}/${comp}"
+
+    local matched=0
+    case "$mode" in
+      exact)
+        if [ "$comp" = "$pattern" ]; then
+          matched=1
+        fi
+        ;;
+      prefix)
+        # Check if component starts with pattern
+        if [ "${comp#$pattern}" != "$comp" ]; then
+          matched=1
+        fi
+        ;;
+      prefix_case_insensitive)
+        # Convert both to lowercase for comparison
+        local comp_lower=$(echo "$comp" | tr '[:upper:]' '[:lower:]')
+        local pattern_lower=$(echo "$pattern" | tr '[:upper:]' '[:lower:]')
+        if [ "${comp_lower#$pattern_lower}" != "$comp_lower" ]; then
+          matched=1
+        fi
+        ;;
+    esac
+
+    if [ $matched -eq 1 ]; then
+      matches="${matches}${current_path}/\n"
+    fi
+  done
+
+  echo -e "$matches"
+}
+
 newpwd() {
   oldpwd=$1
-  case "$2" in
-    -s)
-      pattern=$3
-      NEWPWD=$(echo $oldpwd | sed 's|\(.*/'$pattern'[^/]*/\).*|\1|')
-      ;;
-    -si)
-      pattern=$3
-      NEWPWD=$(echo $oldpwd | perl -pe 's|(.*/'$pattern'[^/]*/).*|$1|i')
-      ;;
-    -?|--help)
-      help_msg
-      ;;
-    *)
-      pattern=$2
-      NEWPWD=$(echo $oldpwd | sed 's|\(.*/'$pattern'/\).*|\1|')
-  esac
+  list_mode=0
+  nth_match=""
+
+  # Parse arguments
+  local args=("$@")
+  local i=1
+  local pattern=""
+  local mode="exact"
+
+  while [ $i -lt ${#args[@]} ]; do
+    case "${args[$i]}" in
+      -s)
+        mode="prefix"
+        ;;
+      -si)
+        mode="prefix_case_insensitive"
+        ;;
+      -l)
+        list_mode=1
+        ;;
+      -n)
+        i=$((i + 1))
+        nth_match="${args[$i]}"
+        ;;
+      -?|--help)
+        help_msg
+        return 0
+        ;;
+      *)
+        pattern="${args[$i]}"
+        ;;
+    esac
+    i=$((i + 1))
+  done
+
+  # Get all matches
+  local all_matches=$(get_all_matches "$oldpwd" "$mode" "$pattern")
+
+  # Count matches
+  local match_count=$(echo -n "$all_matches" | grep -c '^' || echo 0)
+
+  if [ $list_mode -eq 1 ]; then
+    # List mode: print all matches with numbers
+    if [ -z "$all_matches" ] || [ "$match_count" -eq 0 ]; then
+      echo "No matching parent directory found for '$pattern'."
+      echo ""
+      echo "Suggestions:"
+      echo "  - Use 'bd -s $pattern' to match by prefix"
+      echo "  - Use 'bd -si $pattern' for case-insensitive prefix matching"
+      return 1
+    else
+      echo "Found $match_count matching director$( [ $match_count -eq 1 ] && echo "y" || echo "ies" ):"
+      local num=1
+      echo "$all_matches" | while IFS= read -r line; do
+        if [ -n "$line" ]; then
+          echo "  $num) $line"
+          num=$((num + 1))
+        fi
+      done
+      return 0
+    fi
+  fi
+
+  # Check if we have any matches
+  if [ -z "$all_matches" ] || [ "$match_count" -eq 0 ]; then
+    echo "No matching parent directory found for '$pattern'."
+    echo ""
+    echo "Suggestions:"
+    echo "  - Use 'bd -s $pattern' to match by prefix"
+    echo "  - Use 'bd -si $pattern' for case-insensitive prefix matching"
+    echo "  - Use 'bd -l $pattern' to list all matching directories"
+    NEWPWD="$oldpwd"
+    return 1
+  fi
+
+  # Determine which match to use
+  local target_match=""
+  if [ -n "$nth_match" ]; then
+    # Use Nth match
+    if [ "$nth_match" -gt "$match_count" ] 2>/dev/null; then
+      echo "Error: Only $match_count matches found, but N=$nth_match requested."
+      echo "Use 'bd -l $pattern' to see all matches."
+      NEWPWD="$oldpwd"
+      return 1
+    elif [ "$nth_match" -lt 1 ] 2>/dev/null; then
+      echo "Error: N must be a positive integer (1, 2, 3, ...)."
+      NEWPWD="$oldpwd"
+      return 1
+    fi
+    target_match=$(echo "$all_matches" | sed -n "${nth_match}p")
+  else
+    # Default: use the last (closest) match for backward compatibility
+    target_match=$(echo "$all_matches" | tail -1)
+  fi
+
+  NEWPWD="$target_match"
 }
 
 if [ $# -eq 0 ]
@@ -62,7 +202,13 @@ else
   oldpwd=$(pwd)
 
   newpwd "$oldpwd" "$@"
-  
+
+  # Check if newpwd returned an error (list mode or no match)
+  if [ $? -ne 0 ]; then
+    unset NEWPWD
+    return 1
+  fi
+
   if [ "$NEWPWD" = "$oldpwd" ]
   then
     echo "No such occurrence."

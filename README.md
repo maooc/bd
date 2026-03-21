@@ -62,6 +62,59 @@ If there are more than one directories with same name up in the hierarchy, bd wi
 
 ---
 
+**Options:**
+
+* `-s` - Match by prefix (e.g., `bd -s sit` matches `site`)
+* `-si` - Case-insensitive prefix match (e.g., `bd -si SIT` matches `Site`)
+* `-l` - List all matching parent directories without changing directory
+* `-n NUM` - Jump to the Nth matching directory (1-based index)
+
+---
+
+**New Features:**
+
+**1. List all matching directories (`-l`)**
+
+Use `-l` to see all matching parent directories before deciding where to jump:
+
+```bash
+$ bd -l s
+Found 2 matching directories:
+  1) /home/user/project/src/
+  2) /home/user/project/src/org/main/site/
+```
+
+**2. Jump to specific match (`-n`)**
+
+When there are multiple matches, use `-n` to jump to a specific one:
+
+```bash
+# Jump to the first 'src' directory found (farthest from current)
+$ bd -n 1 src
+
+# Jump to the second 'src' directory (closer to current)
+$ bd -n 2 src
+
+# Combine with prefix matching
+$ bd -s s -n 2
+```
+
+**3. Enhanced error messages**
+
+When no match is found, bd now provides helpful suggestions:
+
+```bash
+$ bd xyz
+No matching parent directory found for 'xyz'.
+
+Suggestions:
+  - Use 'bd -s xyz' to match by prefix
+  - Use 'bd -si xyz' for case-insensitive prefix matching
+  - Use 'bd -l xyz' to list all matching directories
+```
+
+---
+
 **Other uses:**
 
 Using bd within backticks (<code>\`bd \<letter(s)\>\`</code>) prints out the path without changing the current directory.
@@ -85,6 +138,11 @@ You can take advantage of that by combining <code>\`bd \<letter(s)\>\`</code> wi
    and want to change to `/home/user/project/test`, then try
             <code>cd \`bd p\`/test</code>
 
+4. List all matching directories to see your options:
+            <code>bd -l s</code>
+   then jump to a specific one:
+            <code>bd -s s -n 2</code>
+
 ---
 
 **Screenshot:**
@@ -98,12 +156,3 @@ You can take advantage of that by combining <code>\`bd \<letter(s)\>\`</code> wi
 * [@rmhsilva](https://github.com/rmhsilva) - Case-Insensitive directory name matching
 * [@janosgyerik](https://github.com/janosgyerik) - Test cases, BSD support
 * [@phls](https://github.com/phls) - Packaging bd for Debian
-
----
-
-**See also:**
-* [Tarrasch/zsh-bd](https://github.com/Tarrasch/zsh-bd) - bd for zsh
-* [0rax/fish-bd](https://github.com/0rax/fish-bd) - bd for [fish](http://fishshell.com/) shell
-* [rvraghav93/win-bd](https://github.com/rvraghav93/win-bd) - bd for command prompt
-* [peterwvj/eshell-up](https://github.com/peterwvj/eshell-up) - bd inspired command for Emacs' eshell
-* [alebcay/awesome-shell](https://github.com/alebcay/awesome-shell) - A curated list of awesome command-line frameworks, toolkits, guides and gizmos 
