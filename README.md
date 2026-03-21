@@ -48,6 +48,18 @@ To enable case-sensitive directory name matching, use `-s` instead of `-si` in t
 
 ---
 
+**Options:**
+
+| Option | Description |
+|--------|-------------|
+| `-s` | PATTERN can match part of directory name (prefix match) |
+| `-si` | PATTERN is Case Insensitive and can be partial |
+| `-l` | List all matching parent directories (no cd) |
+| `-n N` | Jump to the Nth matching directory |
+| `-?`, `--help` | Display help message |
+
+---
+
 **How to use:**
 
 If you are in this path `/home/user/project/src/org/main/site/utils/file/reader/whatever`
@@ -59,6 +71,50 @@ then just type:
 In fact, You can simply type <code>bd *\<starting few letters\>*</code> like `bd s` or `bd si`
 
 If there are more than one directories with same name up in the hierarchy, bd will take you to the closest. (Not considering the immediate parent.)
+
+---
+
+**New Features:**
+
+***List all matching directories (-l)***
+
+When you have multiple parent directories with the same name and want to see all matches:
+
+```bash
+bd -l src
+# Output:
+# 1) /home/user/project/src/
+# 2) /home/user/project/src/org/main/src/
+```
+
+***Jump to Nth match (-n N)***
+
+When you have multiple matches and want to jump to a specific one:
+
+```bash
+# Jump to the 2nd matching directory
+bd -n 2 src
+
+# Combine with -s or -si
+bd -n 2 -s src
+bd -n 2 -si SRC
+```
+
+***Enhanced error messages***
+
+When no match is found, bd now provides helpful suggestions:
+
+```bash
+bd nonexistent
+# Output:
+# No match found for pattern: 'nonexistent'
+#
+# Suggestions:
+#   - Use -s for prefix matching:  bd -s nonexistent
+#   - Use -si for case-insensitive prefix matching:  bd -si nonexistent
+#   - Use -l to list all matching directories:  bd -l nonexistent
+# No such occurrence.
+```
 
 ---
 
