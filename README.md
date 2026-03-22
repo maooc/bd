@@ -62,6 +62,44 @@ If there are more than one directories with same name up in the hierarchy, bd wi
 
 ---
 
+**New Features (v1.04):**
+
+**1. List all matching directories (`-l` option)**
+
+When there are multiple matching parent directories, use `-l` to list all matches without changing directory:
+
+```bash
+bd -l src
+```
+
+Example output:
+```
+/home/user/project/src/
+/home/user/project/src/org/main/site/src/
+```
+
+**2. Jump to N-th match (`-n NUM` option)**
+
+When there are multiple matches, use `-n` to jump to a specific match (1-based index):
+
+```bash
+# Jump to the first (deepest in hierarchy) match
+bd -n 1 src
+
+# Jump to the second match
+bd -n 2 src
+```
+
+**3. Combined options**
+
+Options can be combined. For example, to list all directories starting with "pro" (prefix match):
+
+```bash
+bd -ls pro
+```
+
+---
+
 **Other uses:**
 
 Using bd within backticks (<code>\`bd \<letter(s)\>\`</code>) prints out the path without changing the current directory.
@@ -84,6 +122,32 @@ You can take advantage of that by combining <code>\`bd \<letter(s)\>\`</code> wi
 3. If you reside in `/home/user/project/src/org/main/site/utils/file/reader/whatever`
    and want to change to `/home/user/project/test`, then try
             <code>cd \`bd p\`/test</code>
+
+---
+
+**Error Handling:**
+
+If no matching directory is found, bd will provide a helpful error message with suggestions:
+
+```bash
+bd nonexistent
+Error: No matching parent directory found for 'nonexistent'
+       Try using -s for prefix match or -si for case-insensitive prefix match.
+       Example: bd -s 'nonexistent'  (matches directories starting with 'nonexistent')
+```
+
+---
+
+**Command Options:**
+
+| Option | Description |
+|--------|-------------|
+| (none) | Exact match of directory name |
+| `-s` | Prefix match (case sensitive) - matches directories starting with PATTERN |
+| `-si` | Prefix match (case insensitive) - matches directories starting with PATTERN, case insensitive |
+| `-l` | List all matching directories (one per line) |
+| `-n NUM` | Jump to the NUM-th matching result (1-based index) |
+| `-?`, `--help` | Display help message |
 
 ---
 
